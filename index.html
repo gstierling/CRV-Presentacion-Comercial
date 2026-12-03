@@ -2573,6 +2573,11 @@ let SHDEF=0;function fotoSheet(slot,def,kind){SHDEF=def;let l=document.getElemen
     (cur==="nueva"?`<div style="margin-top:12px">${imgZone(slot,im,false,mapa?"Pega aquí el mapa (Ctrl+V) o elígelo":"Pega aquí la foto nueva (Ctrl+V) o elígela")}</div>`:"")+
     `<button class="b-big b-sec" style="margin-top:14px;width:100%" onclick="closeSheet2()">Listo</button></div></div>`}
 function confirmDel(id){const b=document.querySelector(`.vrow [onclick="A.delVend('${id}')"]`);if(b&&!b.dataset.ok){b.dataset.ok=1;b.textContent="¿Sí?";b.style.width="auto";b.style.padding="0 8px";return false}return true}
+/* Propuestas guardadas: configuraciones con nombre dentro del navegador (no archivos) */
+function GUARD(){try{return JSON.parse(localStorage.getItem("crvPropGuardadas")||"{}")||{}}catch(e){return {}}}
+function setGUARD(G){try{localStorage.setItem("crvPropGuardadas",JSON.stringify(G));return true}catch(e){return false}}
+function nombreSheet(title,val,onOk){layer.innerHTML=`<div class="ov" onclick="if(event.target===this)closeLayer()"><div class="sheet"><h3>${esc(title)}</h3><input id="nmIn" type="text" value="${esc(val)}" style="width:100%;font-size:20px;padding:14px;border:2px solid #cfd6e0;border-radius:12px;box-sizing:border-box;margin-bottom:12px"><div style="display:flex;gap:8px"><button class="b-big b-sec" style="flex:1" onclick="closeLayer()">Cancelar</button><button class="b-big b-pri" style="flex:1" id="nmOk">Guardar</button></div></div></div>`;
+  const i=$("#nmIn");i.focus();i.select();const ok=()=>{const v=i.value;closeLayer();onOk(v)};$("#nmOk").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
 function picker(title,opts,val,onPick){
   layer.innerHTML=`<div class="ov" onclick="if(event.target===this)closeLayer()"><div class="sheet"><h3>${esc(title)}</h3>${opts.map((o,i)=>`<button class="opt ${o.v===val?"on":""}" data-i="${i}">${esc(o.t)}${o.sub?`<small>${esc(o.sub)}</small>`:""}</button>`).join("")}<button class="b-big b-sec" onclick="closeLayer()">Cancelar</button></div></div>`;
   layer.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{closeLayer();onPick(opts[+b.dataset.i].v)});
@@ -2959,10 +2964,21 @@ const A={
   },
   previewAct(u){A.preview(0,u)},
   generar(){generarPPTX().catch(e=>{console.error(e);alert("Error al generar: "+e.message)})},
-  menu(){picker("Menú",[{v:"nuevo",t:"🆕 Nueva propuesta",sub:"Borra la propuesta actual"},{v:"exp",t:"💾 Guardar propuesta (archivo)",sub:"Para retomarla o duplicarla después"},{v:"imp",t:"📂 Abrir propuesta guardada"}],null,v=>{
-    if(v==="nuevo"&&confirm("¿Borrar la propuesta actual y empezar una nueva?")){S=nuevo();curId="portada";save();render()}
-    if(v==="exp"){const b=new Blob([JSON.stringify(S)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="Propuesta "+(S.prospecto||"sin nombre")+".json";l.click()}
-    if(v==="imp"){const i=document.createElement("input");i.type="file";i.accept=".json,application/json";i.onchange=async()=>{try{S=Object.assign(nuevo(),JSON.parse(await i.files[0].text()));normalizar();curId="portada";save();render();toast("Propuesta abierta")}catch(e){alert("Archivo no válido")}};i.click()}
+  menu(){const G=GUARD(),act=S._nombre&&G[S._nombre]?S._nombre:"";
+    const opts=[{v:"guardar",t:"💾 Guardar propuesta",sub:act?"Actualiza «"+act+"» o guárdala con otro nombre":"Guarda esta configuración con un nombre"}];
+    Object.keys(G).sort((x,y)=>(G[y].f||0)-(G[x].f||0)).forEach(k=>opts.push({v:"abrir:"+k,t:(k===act?"● ":"📂 ")+k,sub:"Guardada el "+new Date(G[k].f).toLocaleString("es-CL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}));
+    opts.push({v:"nuevo",t:"🆕 Nueva propuesta",sub:"Empieza desde cero (lo guardado no se borra)"});
+    if(Object.keys(G).length)opts.push({v:"borrar",t:"🗑️ Eliminar propuestas guardadas"});
+    opts.push({v:"imp",t:"📄 Abrir archivo .json antiguo"});
+    picker(act?"Propuesta actual: "+act:"Menú",opts,act?"abrir:"+act:null,v=>{
+    if(v==="guardar")return nombreSheet("Nombre de la propuesta",act||S.prospecto||"",n=>{n=n.trim();if(!n)return;const G=GUARD();
+      if(G[n]&&n!==act&&!confirm("Ya existe «"+n+"». ¿Reemplazarla?"))return;
+      S._nombre=n;const c=JSON.parse(JSON.stringify(S));G[n]={f:Date.now(),s:c};
+      if(setGUARD(G)){save();render();toast("Propuesta «"+n+"» guardada")}else{alert("No hay espacio para guardar (las imágenes pegadas ocupan mucho). Elimina propuestas antiguas o quita imágenes pegadas.")}});
+    if(v.startsWith("abrir:")){const n=v.slice(6),G=GUARD();if(!G[n])return;S=Object.assign(nuevo(),JSON.parse(JSON.stringify(G[n].s)));S._nombre=n;normalizar();curId="portada";save();render();toast("Propuesta «"+n+"» cargada")}
+    if(v==="nuevo"&&confirm("¿Empezar una propuesta nueva? Los cambios no guardados de la actual se pierden.")){S=nuevo();curId="portada";save();render()}
+    if(v==="borrar"){const G=GUARD();picker("Toca la propuesta que quieres eliminar",Object.keys(G).map(k=>({v:k,t:"🗑️ "+k})),null,k=>{if(confirm("¿Eliminar «"+k+"»?")){const G=GUARD();delete G[k];setGUARD(G);if(S._nombre===k)delete S._nombre;save();toast("Eliminada")}})}
+    if(v==="imp"){const i=document.createElement("input");i.type="file";i.accept=".json,application/json";i.onchange=async()=>{try{S=Object.assign(nuevo(),JSON.parse(await i.files[0].text()));delete S._nombre;normalizar();curId="portada";save();render();toast("Archivo abierto. Usa «Guardar propuesta» para dejarla en la lista")}catch(e){alert("Archivo no válido")}};i.click()}
   })}
 };
 render();
