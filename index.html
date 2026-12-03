@@ -2574,7 +2574,7 @@ let SHDEF=0;function fotoSheet(slot,def,kind){SHDEF=def;let l=document.getElemen
     `<button class="b-big b-sec" style="margin-top:14px;width:100%" onclick="closeSheet2()">Listo</button></div></div>`}
 function confirmDel(id){const b=document.querySelector(`.vrow [onclick="A.delVend('${id}')"]`);if(b&&!b.dataset.ok){b.dataset.ok=1;b.textContent="¿Sí?";b.style.width="auto";b.style.padding="0 8px";return false}return true}
 /* Biblioteca de propuestas: configuraciones con nombre. Con NUBE (Apps Script + Google Sheets) se comparten entre todos los equipos; sin NUBE quedan en este navegador */
-const NUBE="";
+const NUBE="https://script.google.com/macros/s/AKfycbyHA9U2YYgVp1cS-KHZUp-3_8RDOvsCMi6cSSi28ff694N5v6l0DvvrRNPP8vXUVT8m/exec";
 function GUARD(){try{return JSON.parse(localStorage.getItem("crvPropGuardadas")||"{}")||{}}catch(e){return {}}}
 function setGUARD(G){try{localStorage.setItem("crvPropGuardadas",JSON.stringify(G));return true}catch(e){return false}}
 async function nubeGet(q){const r=await fetch(NUBE+"?"+new URLSearchParams(Object.assign({t:Date.now()},q)));const j=await r.json();if(!j.ok)throw new Error(j.error||"error");return j}
